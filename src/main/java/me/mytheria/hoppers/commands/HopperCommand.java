@@ -90,7 +90,7 @@ public class HopperCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (!(sender instanceof Player)) {
-                sender.sendMessage(color("&cOnly players can open the admin GUI."));
+                sender.sendMessage(color("&cOnly Admins can open the Admin GUI. :)"));
                 return true;
             }
             plugin.getHopperGUI().openAdminGUI((Player) sender, 0);
