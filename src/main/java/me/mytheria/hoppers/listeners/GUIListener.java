@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 import me.mytheria.hoppers.MytheriaHoppers;
@@ -41,40 +42,38 @@ public class GUIListener implements Listener {
             return;
         }
         
-        if (title != null && (title.contains("Hopper Upgrades") || title.contains("Hopper Filter"))) {
-            
-            if (event.getWhoClicked() instanceof Player) {
-                Player player = (Player) event.getWhoClicked();
-                if (title.contains("Hopper Upgrades") && event.getClickedInventory().equals(event.getInventory())) {
-                    event.setCancelled(true);
-                    if (event.getCurrentItem() != null && event.getCurrentItem().hasItemMeta()) {
-                        handleGuiClick(player, event, title);
-                    }
-                } 
-                else if (title.contains("Hopper Filter")) {
-                    Location hopperLocation = HopperGUI.openHopperLocations.get(player.getUniqueId());
-                    if (hopperLocation != null) {
-                        HopperData data = plugin.getHopperManager().getData(hopperLocation);
-                        if (data != null && data.isFilterUnlocked()) {
-                            if (!event.getClickedInventory().equals(event.getInventory()) && 
-                                event.getCursor() != null && event.getCursor().getType() != Material.AIR) {
-                                return;
-                            }
-                        }
-                    }
-                    
-                    if (event.getClickedInventory().equals(event.getInventory())) {
-                        event.setCancelled(true);
-                        if (event.getCurrentItem() != null && event.getCurrentItem().hasItemMeta()) {
-                            handleGuiClick(player, event, title);
-                        }
-                    }
-                }
-            }
+        boolean upgradeMenu = title != null && title.contains("Hopper Upgrades");
+        boolean filterMenu = title != null && title.contains("Hopper Filter");
+        if (!upgradeMenu && !filterMenu) return;
+        if (!(event.getWhoClicked() instanceof Player)) return;
+
+        Player player = (Player) event.getWhoClicked();
+        boolean topInventory = event.getClickedInventory().equals(event.getView().getTopInventory());
+        if (upgradeMenu || topInventory || event.isShiftClick()) event.setCancelled(true);
+
+        Location hopperLocation = HopperGUI.openHopperLocations.get(player.getUniqueId());
+        HopperData data = hopperLocation == null ? null
+                : plugin.getHopperManager().getHoppers().get(hopperLocation);
+        if (data == null || hopperLocation.getBlock().getType() != Material.HOPPER
+                || !player.hasPermission("mytheriahoppers.use")) {
+            player.closeInventory();
+            return;
+        }
+        if (filterMenu && !player.hasPermission("mytheriahoppers.filter")) {
+            player.sendMessage("§cYou do not have permission to use hopper filters.");
+            player.closeInventory();
+            return;
+        }
+        if (topInventory && event.getCurrentItem() != null && event.getCurrentItem().hasItemMeta()) {
+            handleGuiClick(player, event, title);
         }
     }
 
     private void handleAdminClick(Player player, InventoryClickEvent event, String title) {
+        if (!HopperGUI.HELP_TITLE.equals(title) && !player.hasPermission("mytheriahoppers.admin")) {
+            player.closeInventory();
+            return;
+        }
         int slot = event.getRawSlot();
         if (HopperGUI.ADMIN_TITLE.equals(title)) {
             if (slot >= 0 && slot < 45 && event.getClick() == ClickType.SHIFT_RIGHT) {
@@ -104,6 +103,7 @@ public class GUIListener implements Listener {
                 boolean enabled = plugin.getConfig().getBoolean("hopper-types.enabled", true);
                 plugin.getConfig().set("hopper-types.enabled", !enabled);
                 plugin.saveConfig();
+                plugin.refreshHopperTaskConfiguration();
                 int converted = enabled ? plugin.disableTypedHoppers() : 0;
                 player.sendMessage("§dTyped hoppers §7are now " + (!enabled ? "§aenabled" : "§cdisabled") + "§7.");
                 if (converted > 0) player.sendMessage("§7Converted §f" + converted + " §7typed hopper(s) to universal Mytheria Hoppers.");
@@ -212,6 +212,7 @@ public class GUIListener implements Listener {
             if (slot == 11) {
                 if (plugin.getUpgradeManager().upgradeSpeed(player, data)) {
                     player.sendMessage("§aSpeed upgrade successful!");
+                    plugin.getHopperTask().rescheduleHopper(hopperLocation);
                     plugin.getHopperManager().saveData();
                 } else {
                     player.sendMessage("§cFailed to upgrade speed. Check cost or max level.");
@@ -297,10 +298,15 @@ public class GUIListener implements Listener {
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         String title = event.getView().getTitle();
-        
-        if (title != null && title.contains("Hopper Filter") &&
-                event.getRawSlots().stream().anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
+
+        if (title != null && (title.contains("Hopper Filter") || title.contains("Hopper Upgrades"))
+                && event.getRawSlots().stream().anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        plugin.getHopperGUI().clearPlayerState(event.getPlayer());
     }
 }

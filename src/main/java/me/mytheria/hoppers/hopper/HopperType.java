@@ -3,6 +3,10 @@ package me.mytheria.hoppers.hopper;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 public enum HopperType {
     ALL("Universal", Material.HOPPER, ChatColor.DARK_PURPLE),
     CROP("Crop", Material.WHEAT, ChatColor.DARK_GREEN),
@@ -12,6 +16,25 @@ public enum HopperType {
     private final String displayName;
     private final Material icon;
     private final ChatColor color;
+    private static final Set<String> CROP_ITEMS = new HashSet<>(Arrays.asList(
+            "WHEAT", "CARROT", "POTATO", "POISONOUS_POTATO", "BEETROOT", "MELON",
+            "MELON_SLICE", "PUMPKIN", "SUGAR_CANE", "CACTUS", "COCOA_BEANS",
+            "NETHER_WART", "SWEET_BERRIES", "GLOW_BERRIES", "BAMBOO", "APPLE"
+    ));
+    private static final Set<String> MOB_ITEMS = new HashSet<>(Arrays.asList(
+            "ROTTEN_FLESH", "BONE", "STRING", "SPIDER_EYE", "GUNPOWDER", "ENDER_PEARL",
+            "SLIME_BALL", "MAGMA_CREAM", "LEATHER", "FEATHER", "RABBIT_HIDE", "RABBIT_FOOT",
+            "PHANTOM_MEMBRANE", "SHULKER_SHELL", "BLAZE_ROD", "GHAST_TEAR", "BEEF",
+            "PORKCHOP", "CHICKEN", "MUTTON", "RABBIT", "COD", "SALMON", "TROPICAL_FISH",
+            "PUFFERFISH", "INK_SAC", "GLOW_INK_SAC", "NAUTILUS_SHELL", "TURTLE_SCUTE",
+            "HONEYCOMB"
+    ));
+    private static final Set<String> ORE_ITEMS = new HashSet<>(Arrays.asList(
+            "DIAMOND", "EMERALD", "GOLD_INGOT", "IRON_INGOT", "COPPER_INGOT", "REDSTONE",
+            "LAPIS_LAZULI", "COAL", "QUARTZ", "RAW_IRON", "RAW_GOLD", "RAW_COPPER",
+            "GOLD_NUGGET", "IRON_NUGGET", "AMETHYST_SHARD", "ANCIENT_DEBRIS",
+            "NETHERITE_SCRAP", "NETHERITE_INGOT", "FLINT"
+    ));
 
     HopperType(String displayName, Material icon, ChatColor color) {
         this.displayName = displayName;
@@ -88,47 +111,14 @@ public enum HopperType {
 
     public boolean accepts(Material material) {
         if (this == ALL) return true;
+        String name = material.name();
         if (this == CROP) {
-            return material.name().endsWith("_SEEDS")
-                    || material.name().endsWith("_WHEAT")
-                    || material.name().contains("CARROT")
-                    || material.name().contains("POTATO")
-                    || material.name().contains("BEETROOT")
-                    || material == Material.WHEAT
-                    || material == Material.MELON
-                    || material == Material.MELON_SLICE
-                    || material == Material.PUMPKIN
-                    || material == Material.SUGAR_CANE
-                    || material == Material.CACTUS
-                    || material == Material.COCOA_BEANS;
+            return CROP_ITEMS.contains(name) || name.endsWith("_SEEDS");
         }
         if (this == MOB) {
-            return material == Material.ROTTEN_FLESH
-                    || material == Material.BONE
-                    || material == Material.STRING
-                    || material == Material.SPIDER_EYE
-                    || material == Material.GUNPOWDER
-                    || material == Material.ENDER_PEARL
-                    || material == Material.SLIME_BALL
-                    || material == Material.MAGMA_CREAM
-                    || material == Material.LEATHER
-                    || material == Material.FEATHER
-                    || material == Material.RABBIT_HIDE
-                    || material == Material.RABBIT_FOOT
-                    || material == Material.PHANTOM_MEMBRANE
-                    || material == Material.SHULKER_SHELL
-                    || material == Material.BLAZE_ROD
-                    || material == Material.GHAST_TEAR;
+            return MOB_ITEMS.contains(name);
         }
-        return material.name().endsWith("_ORE")
-                || material == Material.DIAMOND
-                || material == Material.EMERALD
-                || material == Material.GOLD_INGOT
-                || material == Material.IRON_INGOT
-                || material == Material.REDSTONE
-                || material == Material.LAPIS_LAZULI
-                || material == Material.COAL
-                || material == Material.QUARTZ;
+        return name.endsWith("_ORE") || ORE_ITEMS.contains(name);
     }
 
     public String coloredName() {

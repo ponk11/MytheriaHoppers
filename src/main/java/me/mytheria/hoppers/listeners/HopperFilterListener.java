@@ -2,6 +2,7 @@ package me.mytheria.hoppers.listeners;
 
 import me.mytheria.hoppers.MytheriaHoppers;
 import me.mytheria.hoppers.hopper.HopperData;
+import me.mytheria.hoppers.hopper.HopperType;
 import org.bukkit.Location;
 import org.bukkit.block.Hopper;
 import org.bukkit.event.EventHandler;
@@ -24,7 +25,14 @@ public class HopperFilterListener implements Listener {
 
         Location location = ((Hopper) holder).getLocation();
         HopperData data = plugin.getHopperManager().getHoppers().get(location);
-        if (data == null || data.isAllowedByFilter(event.getItem().getItemStack().getType())) return;
+        if (data == null) return;
+        if (plugin.getConfig().getBoolean("hopper-types.enabled", true)
+                && !data.getType().accepts(event.getItem().getItemStack().getType())
+                && data.getType() != HopperType.ALL) {
+            event.setCancelled(true);
+            return;
+        }
+        if (data.isAllowedByFilter(event.getItem().getItemStack().getType())) return;
 
         event.setCancelled(true);
     }

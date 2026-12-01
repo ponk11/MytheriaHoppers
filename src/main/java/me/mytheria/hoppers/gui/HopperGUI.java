@@ -363,6 +363,14 @@ public class HopperGUI {
         pendingRemovalTypes.remove(player.getUniqueId());
     }
 
+    public void clearPlayerState(Player player) {
+        UUID playerId = player.getUniqueId();
+        openHopperLocations.remove(playerId);
+        adminPages.remove(playerId);
+        pendingRemovalWorlds.remove(playerId);
+        pendingRemovalTypes.remove(playerId);
+    }
+
     private List<String> getWorldNames() {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (org.bukkit.World world : plugin.getServer().getWorlds()) {

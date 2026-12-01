@@ -80,7 +80,9 @@ public class HopperCommand implements CommandExecutor, TabCompleter {
             }
             org.bukkit.inventory.ItemStack item = HopperItem.create(type, 0, 0);
             item.setAmount(amount);
-            target.getInventory().addItem(item);
+            for (org.bukkit.inventory.ItemStack leftover : target.getInventory().addItem(item).values()) {
+                target.getWorld().dropItemNaturally(target.getLocation(), leftover);
+            }
             sender.sendMessage(color("&aGave " + amount + " " + type.getDisplayName() + " hopper(s) to " + target.getName() + "."));
             return true;
         }

@@ -25,8 +25,9 @@ public class UpgradeManager {
         int maxLevel =
                 plugin.getConfig().getInt(
                         "settings.max-speed-level",
-                        10
+                        4
                 );
+        maxLevel = Math.max(0, Math.min(maxLevel, 100));
 
         if (nextLevel > maxLevel) {
             return false;
@@ -42,8 +43,10 @@ public class UpgradeManager {
 
         double cost =
                 plugin.getConfig().getDouble(
-                        path + ".cost"
+                        path + ".cost",
+                        -1
                 );
+        if (!isValidCost(cost)) return false;
 
         EconomyProvider economy = plugin.getEconomyManager() == null ? null : plugin.getEconomyManager().getProvider();
 
@@ -75,8 +78,9 @@ public class UpgradeManager {
         int maxLevel =
                 plugin.getConfig().getInt(
                         "settings.max-range-level",
-                        10
+                        4
                 );
+        maxLevel = Math.max(0, Math.min(maxLevel, 100));
 
         if (nextLevel > maxLevel) {
             return false;
@@ -92,8 +96,10 @@ public class UpgradeManager {
 
         double cost =
                 plugin.getConfig().getDouble(
-                        path + ".cost"
+                        path + ".cost",
+                        -1
                 );
+        if (!isValidCost(cost)) return false;
 
         EconomyProvider economy = plugin.getEconomyManager() == null ? null : plugin.getEconomyManager().getProvider();
 
@@ -120,6 +126,7 @@ public class UpgradeManager {
         }
 
         double cost = plugin.getConfig().getDouble("filter.unlock-cost", plugin.getConfig().getDouble("filter-unlock-cost", 5000000.0));
+        if (!isValidCost(cost)) return false;
         EconomyProvider economy = plugin.getEconomyManager() == null ? null : plugin.getEconomyManager().getProvider();
 
         if (economy == null) {
@@ -150,6 +157,7 @@ public class UpgradeManager {
         }
 
         double cost = plugin.getConfig().getDouble("filter.slot-cost", plugin.getConfig().getDouble("filter-slot-unlock-cost", 250000.0));
+        if (!isValidCost(cost)) return false;
         EconomyProvider economy = plugin.getEconomyManager() == null ? null : plugin.getEconomyManager().getProvider();
 
         if (economy == null) {
@@ -166,5 +174,9 @@ public class UpgradeManager {
 
         data.setUnlockedFilterSlots(data.getUnlockedFilterSlots() + 1);
         return true;
+    }
+
+    private boolean isValidCost(double cost) {
+        return !Double.isNaN(cost) && !Double.isInfinite(cost) && cost >= 0.0;
     }
 }

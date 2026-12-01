@@ -2,10 +2,11 @@ package me.mytheria.hoppers.hopper;
 
 import java.lang.reflect.Method;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -27,19 +28,20 @@ import me.mytheria.hoppers.MytheriaHoppers;
 public class HopperTask extends BukkitRunnable implements Listener {
 
     private final MytheriaHoppers plugin;
-    private int currentTick;
-    private final int[] transferTicks = new int[5];
-    private final int[] transferAmounts = new int[5];
-    private final int[] ranges = new int[5];
+    private long currentTick;
+    private int[] transferTicks = new int[5];
+    private int[] transferAmounts = new int[5];
+    private int[] ranges = new int[5];
     private Method setTransferCooldown;
     private Class<?> cooldownClass;
     private int tickStep = 2;
     private int maxHoppersPerRun = 25;
-    private final Map<String, Set<Location>> hoppersByChunk = new ConcurrentHashMap<>();
-    private final Set<String> loadedChunks = ConcurrentHashMap.newKeySet();
+    private boolean typedHoppersEnabled;
+    private final Map<String, Set<Location>> hoppersByChunk = new HashMap<>();
+    private final Set<String> loadedChunks = new HashSet<>();
     private final PriorityQueue<ScheduledHopper> scheduledHoppers =
-            new PriorityQueue<>(Comparator.comparingInt(entry -> entry.dueTick));
-    private final Map<Location, ScheduledHopper> scheduledByLocation = new ConcurrentHashMap<>();
+            new PriorityQueue<>(Comparator.comparingLong(entry -> entry.dueTick));
+    private final Map<Location, ScheduledHopper> scheduledByLocation = new HashMap<>();
 
     public HopperTask(MytheriaHoppers plugin) {
         this.plugin = plugin;
@@ -50,14 +52,23 @@ public class HopperTask extends BukkitRunnable implements Listener {
     }
 
     public void refreshConfiguration() {
+        typedHoppersEnabled = plugin.getConfig().getBoolean("hopper-types.enabled", true);
+        int maxSpeedLevel = Math.max(0, Math.min(100,
+                plugin.getConfig().getInt("settings.max-speed-level", 4)));
+        int maxRangeLevel = Math.max(0, Math.min(100,
+                plugin.getConfig().getInt("settings.max-range-level", 4)));
+        transferTicks = new int[maxSpeedLevel + 1];
+        transferAmounts = new int[maxSpeedLevel + 1];
+        ranges = new int[maxRangeLevel + 1];
         int defaultTicks = Math.max(1, plugin.getConfig().getInt("settings.default-transfer-ticks", 8));
         int defaultAmount = Math.max(1, plugin.getConfig().getInt("settings.default-transfer-amount", 1));
         for (int level = 0; level < transferTicks.length; level++) {
             transferTicks[level] = Math.max(1, plugin.getConfig().getInt("speed-upgrades." + level + ".transfer-ticks", defaultTicks));
             transferAmounts[level] = Math.max(1, plugin.getConfig().getInt("speed-upgrades." + level + ".transfer-amount", defaultAmount));
-            // Typed hopper range is always the upgrade level in chunk radius:
-            // level 0 is the current chunk, level 1 is one chunk outward, etc.
-            ranges[level] = level;
+        }
+        for (int level = 0; level < ranges.length; level++) {
+            ranges[level] = Math.max(0, Math.min(100,
+                    plugin.getConfig().getInt("range-upgrades." + level + ".range", level)));
         }
         tickStep = 2;
         maxHoppersPerRun = Math.max(1, plugin.getConfig().getInt("settings.max-hoppers-per-run", 25));
@@ -86,18 +97,23 @@ public class HopperTask extends BukkitRunnable implements Listener {
             if (data == null) continue;
 
             if (!loadedChunks.contains(chunkKey)) continue;
-            schedule(location, currentTick);
-            processed++;
 
             Block block = location.getBlock();
-            if (block.getType() != Material.HOPPER) continue;
+            if (block.getType() != Material.HOPPER) {
+                plugin.getHopperManager().remove(location);
+                unindexHopper(location);
+                plugin.getHopperManager().saveData();
+                continue;
+            }
+            data.setLastTransferTick(currentTick);
+            schedule(location, currentTick);
+            processed++;
             if (block.isBlockPowered() || block.isBlockIndirectlyPowered()) continue;
 
             int speedLevel = clampLevel(data.getSpeedLevel());
             int configuredTransferTicks = transferTicks[speedLevel];
-            data.setLastTransferTick(currentTick);
 
-            int range = ranges[clampLevel(data.getRangeLevel())];
+            int range = ranges[Math.max(0, Math.min(data.getRangeLevel(), ranges.length - 1))];
             int amountToTransfer = transferAmounts[speedLevel];
 
             org.bukkit.block.Hopper hopper = (org.bukkit.block.Hopper) block.getState();
@@ -109,25 +125,28 @@ public class HopperTask extends BukkitRunnable implements Listener {
                     setTransferCooldown = null;
                 }
             }
-            boolean customCooldown = setTransferCooldown != null;
-            if (customCooldown) {
+            boolean customCooldown = false;
+            if (setTransferCooldown != null) {
                 try {
                     setTransferCooldown.invoke(hopper, configuredTransferTicks);
+                    customCooldown = hopper.update(true, false);
                 } catch (ReflectiveOperationException ignored) {
-                    customCooldown = false;
+                    setTransferCooldown = null;
                 }
             }
-            hopper.update(true, false);
 
-            collectItems(location, data, hopper.getInventory(), range, amountToTransfer);
-            if (!customCooldown) transferOut(block, Math.max(1, amountToTransfer));
+            Inventory inventory = hopper.getInventory();
+            if (hasRoomForItems(inventory)) {
+                collectItems(location, data, inventory, range, amountToTransfer, typedHoppersEnabled);
+            }
+            if (!customCooldown) transferOut(block, inventory, Math.max(1, amountToTransfer));
         }
     }
 
     public void indexHopper(Location location) {
         if (location == null || location.getWorld() == null) return;
         String key = chunkKey(location);
-        if (hoppersByChunk.computeIfAbsent(key, ignored -> ConcurrentHashMap.newKeySet()).add(location)) {
+        if (hoppersByChunk.computeIfAbsent(key, ignored -> new HashSet<>()).add(location)) {
             schedule(location, currentTick);
         }
         if (location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) loadedChunks.add(key);
@@ -137,14 +156,19 @@ public class HopperTask extends BukkitRunnable implements Listener {
         if (location == null || location.getWorld() == null) return;
         Set<Location> locations = hoppersByChunk.get(chunkKey(location));
         if (locations != null && locations.remove(location) && locations.isEmpty()) {
-            hoppersByChunk.remove(chunkKey(location), locations);
+            hoppersByChunk.remove(chunkKey(location));
         }
         scheduledByLocation.remove(location);
     }
 
+    public void rescheduleHopper(Location location) {
+        scheduledByLocation.remove(location);
+        schedule(location, currentTick);
+    }
+
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) {
-        if (!plugin.getConfig().getBoolean("hopper-types.enabled", true)) {
+        if (!typedHoppersEnabled) {
             if (plugin.registerUniversalHoppers(event.getChunk()) > 0) {
                 plugin.getHopperManager().saveData();
             }
@@ -174,11 +198,11 @@ public class HopperTask extends BukkitRunnable implements Listener {
         return Math.max(0, Math.min(level, transferTicks.length - 1));
     }
 
-    private void schedule(Location location, int fromTick) {
+    private void schedule(Location location, long fromTick) {
         HopperData data = plugin.getHopperManager().getHoppers().get(location);
         if (data == null) return;
         int interval = transferTicks[clampLevel(data.getSpeedLevel())];
-        int dueTick = Math.max(fromTick + tickStep, data.getLastTransferTick() + interval);
+        long dueTick = Math.max(fromTick + tickStep, data.getLastTransferTick() + interval);
         ScheduledHopper existing = scheduledByLocation.get(location);
         if (existing != null && existing.dueTick <= dueTick) return;
 
@@ -189,24 +213,24 @@ public class HopperTask extends BukkitRunnable implements Listener {
 
     private static final class ScheduledHopper {
         private final Location location;
-        private final int dueTick;
+        private final long dueTick;
 
-        private ScheduledHopper(Location location, int dueTick) {
+        private ScheduledHopper(Location location, long dueTick) {
             this.location = location;
             this.dueTick = dueTick;
         }
     }
 
-    private void transferOut(Block block, int amount) {
+    private void transferOut(Block block, Inventory source, int amount) {
         org.bukkit.block.data.BlockData blockData = block.getBlockData();
         if (!(blockData instanceof org.bukkit.block.data.type.Hopper)) return;
 
         BlockFace facing = ((org.bukkit.block.data.type.Hopper) blockData).getFacing();
         Block destination = block.getRelative(facing);
-        if (!(destination.getState() instanceof InventoryHolder)) return;
+        org.bukkit.block.BlockState destinationState = destination.getState();
+        if (!(destinationState instanceof InventoryHolder)) return;
 
-        Inventory source = ((org.bukkit.block.Hopper) block.getState()).getInventory();
-        Inventory target = ((InventoryHolder) destination.getState()).getInventory();
+        Inventory target = ((InventoryHolder) destinationState).getInventory();
         for (int slot = 0; slot < source.getSize(); slot++) {
             ItemStack stack = source.getItem(slot);
             if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) continue;
@@ -229,8 +253,8 @@ public class HopperTask extends BukkitRunnable implements Listener {
         }
     }
 
-    private void collectItems(Location location, HopperData data, Inventory inventory, int range, int maxAmount) {
-        boolean typedHoppers = plugin.getConfig().getBoolean("hopper-types.enabled", true);
+    private void collectItems(Location location, HopperData data, Inventory inventory, int range, int maxAmount,
+            boolean typedHoppers) {
         boolean chunkRange = typedHoppers && data.getType() != HopperType.ALL;
         int searchRadius = chunkRange ? (range + 1) * 16 : Math.max(1, range);
         for (Entity entity : location.getWorld().getNearbyEntities(location, searchRadius, searchRadius, searchRadius)) {
@@ -239,8 +263,9 @@ public class HopperTask extends BukkitRunnable implements Listener {
             }
             Item item = (Item) entity;
 
-            if (chunkRange && (Math.abs(item.getLocation().getChunk().getX() - location.getChunk().getX()) > range
-                    || Math.abs(item.getLocation().getChunk().getZ() - location.getChunk().getZ()) > range)) {
+            Location itemLocation = item.getLocation();
+            if (chunkRange && (Math.abs((itemLocation.getBlockX() >> 4) - (location.getBlockX() >> 4)) > range
+                    || Math.abs((itemLocation.getBlockZ() >> 4) - (location.getBlockZ() >> 4)) > range)) {
                 continue;
             }
 
@@ -266,7 +291,11 @@ public class HopperTask extends BukkitRunnable implements Listener {
 
             Map<Integer, ItemStack> leftover = inventory.addItem(stackToInsert);
 
-            int successfullyAdded = transferCount - (leftover.isEmpty() ? 0 : leftover.values().iterator().next().getAmount());
+            int leftoverAmount = 0;
+            for (ItemStack remaining : leftover.values()) {
+                leftoverAmount += remaining.getAmount();
+            }
+            int successfullyAdded = transferCount - leftoverAmount;
 
             if (successfullyAdded > 0) {
                 if (stack.getAmount() <= successfullyAdded) {
@@ -278,5 +307,16 @@ public class HopperTask extends BukkitRunnable implements Listener {
                 break;
             }
         }
+    }
+
+    private boolean hasRoomForItems(Inventory inventory) {
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == null || stack.getType() == Material.AIR
+                    || stack.getAmount() < Math.min(inventory.getMaxStackSize(), stack.getMaxStackSize())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

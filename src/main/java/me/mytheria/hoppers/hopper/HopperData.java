@@ -10,7 +10,7 @@ public class HopperData {
     private int speedLevel = 0;
     private int rangeLevel = 0;
     private HopperType type = HopperType.ALL;
-    private int lastTransferTick = 0;
+    private long lastTransferTick = 0L;
     private boolean filterEnabled = false;
     private boolean filterUnlocked = false;
     private int unlockedFilterSlots = 0;
@@ -22,7 +22,7 @@ public class HopperData {
     }
 
     public void setSpeedLevel(int speedLevel) {
-        this.speedLevel = speedLevel;
+        this.speedLevel = Math.max(0, Math.min(speedLevel, 100));
     }
 
     public int getRangeLevel() {
@@ -30,7 +30,7 @@ public class HopperData {
     }
 
     public void setRangeLevel(int rangeLevel) {
-        this.rangeLevel = rangeLevel;
+        this.rangeLevel = Math.max(0, Math.min(rangeLevel, 100));
     }
 
     public HopperType getType() {
@@ -41,11 +41,11 @@ public class HopperData {
         this.type = type == null ? HopperType.ALL : type;
     }
 
-    public int getLastTransferTick() {
+    public long getLastTransferTick() {
         return lastTransferTick;
     }
 
-    public void setLastTransferTick(int lastTransferTick) {
+    public void setLastTransferTick(long lastTransferTick) {
         this.lastTransferTick = lastTransferTick;
     }
 

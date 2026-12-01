@@ -32,6 +32,10 @@ public class HopperPlaceListener implements Listener {
         int speedLevel = 0;
         int rangeLevel = 0;
         HopperType type = HopperType.ALL;
+        int maxSpeedLevel = Math.max(0, Math.min(100,
+                plugin.getConfig().getInt("settings.max-speed-level", 4)));
+        int maxRangeLevel = Math.max(0, Math.min(100,
+                plugin.getConfig().getInt("settings.max-range-level", 4)));
 
         if (item.hasItemMeta()) {
 
@@ -42,13 +46,11 @@ public class HopperPlaceListener implements Listener {
                             PersistentDataType.INTEGER
                     )) {
 
-                speedLevel =
-                        item.getItemMeta()
-                                .getPersistentDataContainer()
-                                .get(
-                                        HopperKeys.speedLevel(),
-                                        PersistentDataType.INTEGER
-                                );
+                Integer storedSpeedLevel = item.getItemMeta()
+                        .getPersistentDataContainer().get(HopperKeys.speedLevel(), PersistentDataType.INTEGER);
+                if (storedSpeedLevel != null) {
+                    speedLevel = Math.max(0, Math.min(storedSpeedLevel, maxSpeedLevel));
+                }
             }
 
             String typeName = item.getItemMeta().getPersistentDataContainer().get(
@@ -62,13 +64,11 @@ public class HopperPlaceListener implements Listener {
                             PersistentDataType.INTEGER
                     )) {
 
-                rangeLevel =
-                        item.getItemMeta()
-                                .getPersistentDataContainer()
-                                .get(
-                                        HopperKeys.rangeLevel(),
-                                        PersistentDataType.INTEGER
-                                );
+                Integer storedRangeLevel = item.getItemMeta()
+                        .getPersistentDataContainer().get(HopperKeys.rangeLevel(), PersistentDataType.INTEGER);
+                if (storedRangeLevel != null) {
+                    rangeLevel = Math.max(0, Math.min(storedRangeLevel, maxRangeLevel));
+                }
             }
 
             if (!plugin.getConfig().getBoolean("hopper-types.enabled", true)) {

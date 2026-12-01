@@ -23,6 +23,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 
 import me.mytheria.hoppers.MytheriaHoppers;
 import me.mytheria.hoppers.hopper.HopperData;
@@ -38,6 +39,7 @@ public class HopperManager {
     private FileConfiguration dataConfig;
     private boolean dataLoadFailed;
     private RemovalSnapshot lastRemoval;
+    private BukkitTask pendingSaveTask;
 
     public HopperManager(MytheriaHoppers plugin) {
         this.plugin = plugin;
@@ -101,20 +103,20 @@ public class HopperManager {
             if (location.getWorld() == null || !location.getWorld().getName().equals(worldName)) continue;
 
             Block block = location.getBlock();
-            BlockData blockData = block.getBlockData().clone();
-            ItemStack[] contents = null;
-            BlockState state = block.getState();
-            if (state instanceof Hopper) {
+            if (block.getType() == Material.HOPPER) {
+                BlockData blockData = block.getBlockData().clone();
+                ItemStack[] contents = null;
+                BlockState state = block.getState();
                 ItemStack[] original = ((Hopper) state).getInventory().getContents();
                 contents = new ItemStack[original.length];
                 for (int i = 0; i < original.length; i++) {
                     contents[i] = original[i] == null ? null : original[i].clone();
                 }
+                snapshot.hoppers.add(new RemovedHopper(location, copyData(entry.getValue()), blockData, contents));
+                block.setType(Material.AIR, false);
             }
-            snapshot.hoppers.add(new RemovedHopper(location, copyData(entry.getValue()), blockData, contents));
             iterator.remove();
             if (plugin.getHopperTask() != null) plugin.getHopperTask().unindexHopper(location);
-            if (block.getType() == Material.HOPPER) block.setType(Material.AIR, false);
         }
         if (!snapshot.hoppers.isEmpty()) lastRemoval = snapshot;
         return snapshot.hoppers.size();
@@ -129,20 +131,20 @@ public class HopperManager {
 
             Location location = entry.getKey();
             Block block = location.getBlock();
-            BlockData blockData = block.getBlockData().clone();
-            ItemStack[] contents = null;
-            BlockState state = block.getState();
-            if (state instanceof Hopper) {
+            if (block.getType() == Material.HOPPER) {
+                BlockData blockData = block.getBlockData().clone();
+                ItemStack[] contents = null;
+                BlockState state = block.getState();
                 ItemStack[] original = ((Hopper) state).getInventory().getContents();
                 contents = new ItemStack[original.length];
                 for (int i = 0; i < original.length; i++) {
                     contents[i] = original[i] == null ? null : original[i].clone();
                 }
+                snapshot.hoppers.add(new RemovedHopper(location, copyData(entry.getValue()), blockData, contents));
+                block.setType(Material.AIR, false);
             }
-            snapshot.hoppers.add(new RemovedHopper(location, copyData(entry.getValue()), blockData, contents));
             iterator.remove();
             if (plugin.getHopperTask() != null) plugin.getHopperTask().unindexHopper(location);
-            if (block.getType() == Material.HOPPER) block.setType(Material.AIR, false);
         }
         if (!snapshot.hoppers.isEmpty()) lastRemoval = snapshot;
         return snapshot.hoppers.size();
@@ -151,23 +153,29 @@ public class HopperManager {
     public int undoLastRemoval() {
         if (!canUndoLastRemoval()) return 0;
         int restored = 0;
+        java.util.List<RemovedHopper> conflicts = new java.util.ArrayList<>();
         for (RemovedHopper removed : lastRemoval.hoppers) {
             Block block = removed.location.getBlock();
-            if (block.getType() != Material.AIR && block.getType() != Material.HOPPER) continue;
-            if (block.getType() == Material.AIR) {
-                block.setType(Material.HOPPER, false);
-                block.setBlockData(removed.blockData, false);
+            if (block.getType() != Material.AIR) {
+                conflicts.add(removed);
+                continue;
             }
+            block.setType(Material.HOPPER, false);
+            block.setBlockData(removed.blockData, false);
             BlockState state = block.getState();
-            if (state instanceof Hopper && removed.contents != null) {
-                ((Hopper) state).getInventory().setContents(removed.contents);
-                state.update(true, false);
+            if (!(state instanceof Hopper)) {
+                conflicts.add(removed);
+                continue;
             }
+            if (removed.contents != null) ((Hopper) state).getInventory().setContents(removed.contents);
+            state.update(true, false);
             hopperDataMap.put(removed.location, copyData(removed.data));
             if (plugin.getHopperTask() != null) plugin.getHopperTask().indexHopper(removed.location);
             restored++;
         }
-        lastRemoval = null;
+        lastRemoval.hoppers.clear();
+        lastRemoval.hoppers.addAll(conflicts);
+        if (lastRemoval.hoppers.isEmpty()) lastRemoval = null;
         return restored;
     }
 
@@ -203,6 +211,22 @@ public class HopperManager {
     }
 
     public void saveData() {
+        if (pendingSaveTask != null) return;
+        pendingSaveTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            pendingSaveTask = null;
+            writeData();
+        }, 20L);
+    }
+
+    public void flushData() {
+        if (pendingSaveTask != null) {
+            pendingSaveTask.cancel();
+            pendingSaveTask = null;
+        }
+        writeData();
+    }
+
+    private void writeData() {
         if (dataLoadFailed) {
             plugin.getLogger().severe("Skipping data save because the existing hopper file could not be recovered.");
             return;
@@ -357,13 +381,13 @@ public class HopperManager {
     }
 
     private void backupCurrentData() throws IOException {
-        if (!dataFile.isFile() || dataFile.length() == 0 || !isReadableData(dataFile)) return;
+        if (!dataFile.isFile() || dataFile.length() == 0) return;
         if (!backupFolder.exists() && !backupFolder.mkdirs()) {
             throw new IOException("Could not create backups folder");
         }
 
         File backup = new File(backupFolder, "data-" + LocalDate.now() + ".yml");
-        if (!backup.exists() || !isReadableData(backup)) {
+        if (!backup.exists()) {
             Files.copy(dataFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }

@@ -80,7 +80,7 @@ public class MytheriaHoppers extends JavaPlugin {
     @Override
     public void onDisable() {
         if (hopperManager != null) {
-            hopperManager.saveData();
+            hopperManager.flushData();
         }
         getLogger().info("MytheriaHoppers data saved successfully!");
     }

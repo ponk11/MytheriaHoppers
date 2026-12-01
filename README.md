@@ -118,13 +118,15 @@ Speed values are under `speed-upgrades.<level>`:
 - `transfer-amount` controls the number of items attempted per cycle.
 - `cost` controls the Vault economy price.
 
-Range prices are under `range-upgrades.<level>`. For typed hoppers, the level
-is also the chunk radius. To import an existing world, enable
-`conversion.enabled`, start the server, wait for the scan to finish, then
-disable it again.
+Range settings are under `range-upgrades.<level>`: `range` sets the collection
+radius, and `cost` sets the upgrade price. For typed hoppers, the range is the
+chunk radius; for universal hoppers, it is the block radius. To import an
+existing world, enable `conversion.enabled`, start the server, wait for the scan
+to finish, then disable it again.
 
 ## Data and backups
 
 Hopper data is stored in `plugins/MytheriaHoppers/data.yml`. The plugin writes
 a temporary file before replacing the main file and keeps recent daily
-backups in `plugins/MytheriaHoppers/backups/`.
+backups in `plugins/MytheriaHoppers/backups/`. Frequent changes are batched
+into a save within one second, and pending changes are flushed during shutdown.
