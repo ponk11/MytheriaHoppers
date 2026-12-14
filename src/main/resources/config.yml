@@ -23,9 +23,6 @@ conversion:
 gui:
   title: "&d✦ Mytheria Hoppers ✦"
 
-economy:
-  provider: VAULT
-
 speed-upgrades:
 
   1:

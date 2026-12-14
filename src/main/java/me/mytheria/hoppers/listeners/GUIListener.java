@@ -122,7 +122,6 @@ public class GUIListener implements Listener {
                 boolean enabled = plugin.getConfig().getBoolean("crafting-recipes.enabled", true);
                 plugin.getConfig().set("crafting-recipes.enabled", !enabled);
                 plugin.saveConfig();
-                plugin.updateHopperRecipe();
                 player.sendMessage("§6Hopper crafting recipe §7is now "
                         + (!enabled ? "§aenabled" : "§cdisabled") + "§7.");
                 plugin.getHopperGUI().openAdminSettings(player);
@@ -246,7 +245,9 @@ public class GUIListener implements Listener {
                         player.sendMessage("§aFilter unlocked! You can now select 1 item to filter.");
                         plugin.getHopperManager().saveData();
                     } else {
-                        player.sendMessage("§cFailed to unlock filter. You need $5,000,000.");
+                        double unlockCost = plugin.getConfig().getDouble("filter.unlock-cost",
+                                plugin.getConfig().getDouble("filter-unlock-cost", 5000000.0));
+                        player.sendMessage("§cFailed to unlock filter. Check the economy balance and unlock cost: $" + unlockCost + ".");
                     }
                 }
                 plugin.getHopperGUI().openFilterGUI(player, hopperLocation);
@@ -288,7 +289,9 @@ public class GUIListener implements Listener {
                     player.sendMessage("§aFilter slot unlocked! You now have " + data.getUnlockedFilterSlots() + " slots.");
                     plugin.getHopperManager().saveData();
                 } else {
-                    player.sendMessage("§cFailed to unlock slot. You need $250,000 or slots are maxed out.");
+                    double slotCost = plugin.getConfig().getDouble("filter.slot-cost",
+                            plugin.getConfig().getDouble("filter-slot-unlock-cost", 250000.0));
+                    player.sendMessage("§cFailed to unlock slot. Check the economy balance and slot cost: $" + slotCost + ".");
                 }
                 plugin.getHopperGUI().openFilterGUI(player, hopperLocation);
             }

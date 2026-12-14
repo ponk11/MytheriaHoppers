@@ -65,7 +65,10 @@ public class HopperGUI {
 
         int nextSpeedLevel = data.getSpeedLevel() + 1;
         double speedCost = plugin.getConfig().getDouble("speed-upgrades." + nextSpeedLevel + ".cost", -1);
-        String speedCostText = speedCost > 0 ? "$" + speedCost : "MAX";
+        int maxSpeedLevel = Math.max(0, plugin.getConfig().getInt("settings.max-speed-level", 4));
+        String speedCostText = nextSpeedLevel > maxSpeedLevel
+                ? "MAX"
+                : (speedCost >= 0 ? "$" + speedCost : "Unavailable");
 
         ItemStack speedItem = createGuiItem(
                 Material.SUGAR,
@@ -78,7 +81,10 @@ public class HopperGUI {
 
         int nextRangeLevel = data.getRangeLevel() + 1;
         double rangeCost = plugin.getConfig().getDouble("range-upgrades." + nextRangeLevel + ".cost", -1);
-        String rangeCostText = rangeCost > 0 ? "$" + rangeCost : "MAX";
+        int maxRangeLevel = Math.max(0, plugin.getConfig().getInt("settings.max-range-level", 4));
+        String rangeCostText = nextRangeLevel > maxRangeLevel
+                ? "MAX"
+                : (rangeCost >= 0 ? "$" + rangeCost : "Unavailable");
 
         ItemStack rangeItem = createGuiItem(
                 Material.COMPASS,
@@ -104,6 +110,7 @@ public class HopperGUI {
         );
         gui.setItem(15, filterItem);
         fillEmptySlots(gui, data.getType().getGuiPane());
+        setInventoryBorder(gui, data.getType().getGuiPane(), Material.BLACK_STAINED_GLASS_PANE);
 
         player.openInventory(gui);
     }
@@ -121,7 +128,8 @@ public class HopperGUI {
                     Material.DIAMOND_BLOCK,
                     ChatColor.GOLD + "Unlock Item Filter",
                     ChatColor.GRAY + "Cost: $" + unlockCost,
-                    ChatColor.YELLOW + "Click to unlock!"
+                    ChatColor.YELLOW + "Click to unlock!",
+                    ChatColor.DARK_GRAY + "Start with 1 filter slot"
             );
             gui.setItem(13, unlockItem);
         } else {
@@ -176,6 +184,8 @@ public class HopperGUI {
                 }
             }
         }
+        fillEmptySlots(gui, Material.BLACK_STAINED_GLASS_PANE);
+        setInventoryBorder(gui, data.getType().getGuiPane(), Material.PURPLE_STAINED_GLASS_PANE);
 
         player.openInventory(gui);
     }
@@ -225,6 +235,18 @@ public class HopperGUI {
                 ChatColor.GRAY + "Toggle hopper types and review defaults",
                 ChatColor.YELLOW + "Click to open"
         ));
+        gui.setItem(46, createGuiItem(
+                Material.BLACK_STAINED_GLASS_PANE,
+                " "
+        ));
+        gui.setItem(51, createGuiItem(
+                Material.BLACK_STAINED_GLASS_PANE,
+                " "
+        ));
+        gui.setItem(52, createGuiItem(
+                Material.BLACK_STAINED_GLASS_PANE,
+                " "
+        ));
         gui.setItem(47, createGuiItem(
                 Material.TNT,
                 ChatColor.RED + "Delete by hopper type",
@@ -260,6 +282,7 @@ public class HopperGUI {
         ));
         gui.setItem(15, createGuiItem(Material.BARRIER, ChatColor.RED + "Close"));
         fillEmptySlots(gui, Material.BLACK_STAINED_GLASS_PANE);
+        setInventoryBorder(gui, Material.PURPLE_STAINED_GLASS_PANE, Material.BLACK_STAINED_GLASS_PANE);
         player.openInventory(gui);
     }
 
@@ -275,6 +298,7 @@ public class HopperGUI {
         gui.setItem(16, createGuiItem(Material.EMERALD, ChatColor.LIGHT_PURPLE + "/mh reload",
                 ChatColor.GRAY + "Reload the plugin configuration"));
         fillEmptySlots(gui, Material.BLACK_STAINED_GLASS_PANE);
+        setInventoryBorder(gui, Material.PURPLE_STAINED_GLASS_PANE, Material.BLACK_STAINED_GLASS_PANE);
         player.openInventory(gui);
     }
 
@@ -290,6 +314,7 @@ public class HopperGUI {
         }
         gui.setItem(15, createGuiItem(Material.BARRIER, ChatColor.GREEN + "Cancel"));
         fillEmptySlots(gui, Material.BLACK_STAINED_GLASS_PANE);
+        setInventoryBorder(gui, Material.RED_STAINED_GLASS_PANE, Material.BLACK_STAINED_GLASS_PANE);
         player.openInventory(gui);
     }
 
@@ -422,6 +447,27 @@ public class HopperGUI {
         ItemStack filler = createGuiItem(material, " ");
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             if (inventory.getItem(slot) == null) inventory.setItem(slot, filler);
+        }
+    }
+
+    private void setInventoryBorder(Inventory inventory, Material accent, Material edge) {
+        int columns = 9;
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            int row = slot / columns;
+            int column = slot % columns;
+            boolean isEdge = row == 0 || row == inventory.getSize() / columns - 1
+                    || column == 0 || column == columns - 1;
+            if (!isEdge) continue;
+            ItemStack current = inventory.getItem(slot);
+            boolean replaceable = current == null;
+            if (current != null && current.hasItemMeta()) {
+                replaceable = " ".equals(current.getItemMeta().getDisplayName());
+            }
+            if (!replaceable) continue;
+            inventory.setItem(slot, createGuiItem(
+                    (slot == 4 || slot == 13 || slot == 22) ? accent : edge,
+                    " "
+            ));
         }
     }
 }

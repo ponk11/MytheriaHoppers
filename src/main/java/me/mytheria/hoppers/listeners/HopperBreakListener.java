@@ -56,7 +56,15 @@ public class HopperBreakListener implements Listener {
             }
             block.getWorld().dropItemNaturally(
                     block.getLocation(),
-                    HopperItem.create(data.getType(), speedLevel, rangeLevel)
+                    HopperItem.create(
+                            data.getType(),
+                            speedLevel,
+                            rangeLevel,
+                            data.isFilterUnlocked(),
+                            data.getUnlockedFilterSlots(),
+                            data.isFilterEnabled(),
+                            data.getFilteredMaterials()
+                    )
             );
         });
     }

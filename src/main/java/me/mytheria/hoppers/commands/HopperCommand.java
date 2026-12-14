@@ -33,6 +33,14 @@ public class HopperCommand implements CommandExecutor, TabCompleter {
             }
             return true;
         }
+        if (args[0].equalsIgnoreCase("help")) {
+            if (sender instanceof Player) {
+                plugin.getHopperGUI().openHelpGUI((Player) sender);
+            } else {
+                sender.sendMessage(color("&dMytheria Hoppers &7- &f/mh reload &7| &f/mh admin &7| &f/mh give"));
+            }
+            return true;
+        }
 
         if (args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("mytheriahoppers.admin.reload")) {
@@ -106,6 +114,7 @@ public class HopperCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             List<String> commands = new ArrayList<>();
+            commands.add("help");
             if (sender.hasPermission("mytheriahoppers.admin.reload")) {
                 commands.add("reload");
             }
@@ -129,7 +138,10 @@ public class HopperCommand implements CommandExecutor, TabCompleter {
             if (!sender.hasPermission("mytheriahoppers.admin")) {
                 return Collections.emptyList();
             }
-            return partial(args[2], "all", "crop", "mob", "ore");
+            if (plugin.getConfig().getBoolean("hopper-types.enabled", true)) {
+                return partial(args[2], "all", "crop", "mob", "ore");
+            }
+            return partial(args[2], "all");
         }
         if (args.length == 4 && args[0].equalsIgnoreCase("give")) {
             if (!sender.hasPermission("mytheriahoppers.admin")) {

@@ -25,8 +25,8 @@ an in-game menu with your server's Vault economy.
 
 ## Requirements
 
-- 1.16.5 or newer Paper server
-- Java 8 or newer
+- Paper 1.14.4 or newer
+- The Java version required by your Paper release (Java 8 for 1.14.4; newer releases require newer Java)
 - Vault and a Vault-compatible economy plugin for paid upgrades
 
 
@@ -130,3 +130,16 @@ Hopper data is stored in `plugins/MytheriaHoppers/data.yml`. The plugin writes
 a temporary file before replacing the main file and keeps recent daily
 backups in `plugins/MytheriaHoppers/backups/`. Frequent changes are batched
 into a save within one second, and pending changes are flushed during shutdown.
+
+## Development
+
+Build the plugin with Maven:
+
+```text
+mvn clean test
+mvn clean package
+```
+
+The plugin targets Java 8 bytecode and compiles against the Paper 1.14.4 API.
+CI also compile-checks against Paper API `26.4.build.67-alpha`. API
+compilation does not replace testing on the exact server runtime.

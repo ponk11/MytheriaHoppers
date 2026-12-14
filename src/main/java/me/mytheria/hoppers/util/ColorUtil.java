@@ -1,6 +1,5 @@
 package me.mytheria.hoppers.util;
 
-import net.kyori.adventure.text.Component;
 import org.bukkit.ChatColor;
 
 public class ColorUtil {
@@ -14,14 +13,4 @@ public class ColorUtil {
         );
 
     }
-
-
-    public static Component component(String text) {
-
-        return Component.text(
-                color(text)
-        );
-
-    }
-
 }

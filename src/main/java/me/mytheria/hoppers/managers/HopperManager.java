@@ -338,7 +338,6 @@ public class HopperManager {
         data.setSpeedLevel(dataConfig.getInt("hoppers." + key + ".speed", 0));
         data.setRangeLevel(dataConfig.getInt("hoppers." + key + ".range", 0));
         data.setType(HopperType.fromName(dataConfig.getString("hoppers." + key + ".type", "ALL")));
-        data.setFilterEnabled(dataConfig.getBoolean("hoppers." + key + ".filterEnabled", false));
         data.setFilterUnlocked(dataConfig.getBoolean("hoppers." + key + ".filterUnlocked", false));
         data.setUnlockedFilterSlots(dataConfig.getInt("hoppers." + key + ".unlockedFilterSlots", 0));
 
@@ -351,9 +350,9 @@ public class HopperManager {
             try { materials.add(Material.valueOf(selectedItem)); } catch (IllegalArgumentException ignored) { }
         }
         data.setFilteredMaterials(materials);
-        data.setFilterUnlocked(dataConfig.getBoolean("hoppers." + key + ".filterUnlocked", false));
         data.setUnlockedFilterSlots(Math.max(data.getUnlockedFilterSlots(),
                 dataConfig.getInt("hoppers." + key + ".unlockedFilterSlots", materials.size())));
+        data.setFilterEnabled(dataConfig.getBoolean("hoppers." + key + ".filterEnabled", false));
         return data;
     }
 

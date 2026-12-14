@@ -114,6 +114,5 @@ public class HopperData {
         filteredMaterials.clear();
         if (materials != null) filteredMaterials.addAll(materials);
         selectedFilterItem = filteredMaterials.size() == 1 ? filteredMaterials.iterator().next() : null;
-        filterEnabled = !filteredMaterials.isEmpty();
     }
 }

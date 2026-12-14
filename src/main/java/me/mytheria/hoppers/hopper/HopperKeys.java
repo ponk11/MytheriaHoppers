@@ -25,4 +25,20 @@ public final class HopperKeys {
     public static NamespacedKey type() {
         return new NamespacedKey(MytheriaHoppers.getInstance(), "hopper_type");
     }
+
+    public static NamespacedKey filterUnlocked() {
+        return new NamespacedKey(MytheriaHoppers.getInstance(), "filter_unlocked");
+    }
+
+    public static NamespacedKey filterSlots() {
+        return new NamespacedKey(MytheriaHoppers.getInstance(), "filter_slots");
+    }
+
+    public static NamespacedKey filterEnabled() {
+        return new NamespacedKey(MytheriaHoppers.getInstance(), "filter_enabled");
+    }
+
+    public static NamespacedKey filteredMaterials() {
+        return new NamespacedKey(MytheriaHoppers.getInstance(), "filtered_materials");
+    }
 }
